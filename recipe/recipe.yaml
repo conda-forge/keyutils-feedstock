@@ -1,0 +1,73 @@
+schema_version: 1
+
+context:
+  version: "1.6.3"
+
+package:
+  name: keyutils
+  version: ${{ version }}
+
+source:
+  url: https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot/keyutils-${{ version }}.tar.gz
+  sha256: a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4
+  patches:
+    - patches/0001-Make-endian-detection-in-work-on-non-RHEL-distributi.patch
+    - patches/0002-Fix-installing-shared-library-symlinks-with-DESTDIR.patch
+
+build:
+  number: 2
+  skip: not linux
+  # TODO: set dynamic_linking.overlinking_behavior: error once
+  # prefix-dev/rattler-build#3005 is fixed; rattler-build >=0.77 flags links
+  # to libraries shipped in this same package as overlinking.
+
+requirements:
+  build:
+    - ${{ stdlib('c') }}
+    - ${{ compiler('c') }}
+    # build wants to use g++ symlink
+    - gxx
+    - make
+    - file
+  run_exports:
+    # SONAME is libkeyutils.so.1; https://abi-laboratory.pro/tracker/timeline/keyutils/
+    - ${{ pin_subpackage('keyutils', upper_bound='x') }}
+
+tests:
+  - script:
+      # The keyring syscalls are blocked by docker's seccomp profile, so
+      # keyctl cannot add or search keys on CI.
+      - keyctl --version | grep -F '${{ version }}'
+  - package_contents:
+      strict: true
+      lib:
+        - keyutils
+      include:
+        - keyutils.h
+      bin:
+        - keyctl
+      files:
+        - bin/keyctl
+        - sbin/key.dns_resolver
+        - sbin/request-key
+        - etc/request-key.conf
+        - include/keyutils.h
+        - lib/libkeyutils.*
+        - lib/pkgconfig/libkeyutils.pc
+        - share/keyutils/**
+        - share/man/man*/*
+
+about:
+  license: LGPL-2.1-or-later
+  license_file: LICENCE.LGPL
+  summary: Linux Key Management Utilities
+  description: |
+    Keyutils is a set of utilities for managing the key retention facility in
+    the kernel, which can be used by filesystems, block devices and more to
+    gain and retain the authorization and encryption keys required to perform
+    secure operations.
+  homepage: https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/
+
+extra:
+  recipe-maintainers:
+    - chrisburr
